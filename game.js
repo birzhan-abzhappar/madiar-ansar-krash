@@ -53,7 +53,8 @@ function legalForSelected(r,c){
 const isOnline = () => state.mode === "online";
 const myColor = () => net.role === "host" ? "blue" : "red";
 const flipped = () => isOnline() && myColor() === "red";
-const nameOf = color => isOnline() ? (net.names[color] || color.toUpperCase()) : color.toUpperCase();
+const COLOR_NAME={blue:"Көк",red:"Қызыл"};
+const nameOf = color => isOnline() ? (net.names[color] || COLOR_NAME[color]) : (state.mode==="cpu"&&color==="red"?"Компьютер":COLOR_NAME[color]);
 
 function render(){
   const board = $("board"); board.innerHTML = "";
@@ -73,28 +74,28 @@ function render(){
     board.append(sq);
   }
   const mine = isOnline() && state.turn === myColor();
-  $("turnLabel").textContent = isOnline() ? (mine ? "YOUR TURN" : nameOf(state.turn).toUpperCase()+" TO MOVE") : state.turn.toUpperCase()+" TURN";
+  $("turnLabel").textContent = isOnline() ? (mine ? "СІЗДІҢ ЖҮРІСІҢІЗ" : nameOf(state.turn).toUpperCase()+" ЖҮРЕДІ") : nameOf(state.turn).toUpperCase()+" ЖҮРЕДІ";
   $("blueCard").classList.toggle("active",state.turn==="blue");
   $("redCard").classList.toggle("active",state.turn==="red");
-  $("blueScore").innerHTML = state.scores.blue+' <small>PTS</small>';
-  $("redScore").innerHTML = state.scores.red+' <small>PTS</small>';
+  $("blueScore").innerHTML = state.scores.blue+' <small>ҰПАЙ</small>';
+  $("redScore").innerHTML = state.scores.red+' <small>ҰПАЙ</small>';
   $("blueCaptured").textContent = state.captured.blue; $("redCaptured").textContent = state.captured.red;
   $("blueCorrect").textContent = state.correct.blue; $("redCorrect").textContent = state.correct.red;
-  $("blueRemain").textContent = count(state.board,flip?"red":"blue")+" pieces";
-  $("redRemain").textContent = count(state.board,flip?"blue":"red")+" pieces";
+  $("blueRemain").textContent = count(state.board,flip?"red":"blue")+" дойбы";
+  $("redRemain").textContent = count(state.board,flip?"blue":"red")+" дойбы";
   const total = state.totalCorrect+state.totalWrong, acc = total?Math.round(100*state.totalCorrect/total):0;
   $("accuracy").textContent = acc+"%"; $("accuracyBar").style.width = acc+"%";
   $("rightCount").textContent = state.totalCorrect; $("wrongCount").textContent = state.totalWrong;
   const log = $("moveLog"); log.innerHTML = "";
-  if (!state.log.length) log.textContent = "Your match history will appear here.";
+  if (!state.log.length) log.textContent = "Жүрістер тарихы осында шығады.";
   for (const x of state.log.slice(-12)){ const d=document.createElement("div"); d.className=x.ok?"good":"bad"; d.textContent=x.text; log.append(d); }
   let status;
-  if (isOnline() && state.oppSolving && !mine) status = nameOf(state.turn).toUpperCase()+" IS SOLVING "+state.oppSolving;
-  else if (isOnline() && !mine) status = "WAITING FOR OPPONENT";
-  else status = state.chain ? "CONTINUE CAPTURE" : (allMoves(state.board,state.turn).some(m=>m.capture) ? "CAPTURE REQUIRED" : "SELECT A PIECE");
+  if (isOnline() && state.oppSolving && !mine) status = nameOf(state.turn).toUpperCase()+" ЕСЕП ШЫҒАРУДА: "+state.oppSolving;
+  else if (isOnline() && !mine) status = "ҚАРСЫЛАСТЫҢ ЖҮРІСІ";
+  else status = state.chain ? "ҰРУДЫ ЖАЛҒАСТЫРЫҢЫЗ" : (allMoves(state.board,state.turn).some(m=>m.capture) ? "ҰРУ МІНДЕТТІ" : "ДОЙБЫНЫ ТАҢДАҢЫЗ");
   $("boardStatus").textContent = status;
-  $("topLeft").innerHTML = flip ? 'RED <small>▲</small>' : 'BLUE <small>▲</small>';
-  $("topRight").innerHTML = flip ? 'BLUE <small>▼</small>' : 'RED <small>▼</small>';
+  $("topLeft").innerHTML = flip ? 'ҚЫЗЫЛ <small>▲</small>' : 'КӨК <small>▲</small>';
+  $("topRight").innerHTML = flip ? 'КӨК <small>▼</small>' : 'ҚЫЗЫЛ <small>▼</small>';
 }
 
 function squareClick(r,c){
@@ -120,48 +121,56 @@ function selectPiece(r,c){
 /* ---------------- questions ---------------- */
 const qBank = {
 easy:[
-{q:"∫ x² dx",a:"x^3/3",h:"Use the power rule: increase the exponent by 1, then divide by the new exponent."},
-{q:"∫ 3x² dx",a:"x^3",h:"The constant multiple rule gives 3 · x³/3."},
-{q:"∫ (2x + 4) dx",a:"x^2+4x",h:"Integrate each term separately."},
-{q:"∫ 5x⁴ dx",a:"x^5",h:"5 · x⁵/5 = x⁵."},
-{q:"∫ (6x - 3) dx",a:"3x^2-3x",h:"Apply the power rule to both terms."},
-{q:"∫ cos(x) dx",a:"sin(x)",h:"The derivative of sin(x) is cos(x)."},
-{q:"∫ eˣ dx",a:"e^x",h:"The exponential function is its own derivative."},
-{q:"∫ 1/x dx",a:"ln(abs(x))",h:"The antiderivative of 1/x is ln|x|."},
-{q:"∫ 4 dx",a:"4x",h:"The integral of a constant k is kx."},
-{q:"∫ (x³ + 2x) dx",a:"x^4/4+x^2",h:"Integrate each power separately."}],
+{q:"∫ 2x dx",a:"x^2",h:"Дәреже ережесі: ∫xⁿdx = xⁿ⁺¹/(n+1). Сонда 2·x²/2 = x²."},
+{q:"∫ 3x² dx",a:"x^3",h:"3·x³/3 = x³."},
+{q:"∫ 4x³ dx",a:"x^4",h:"4·x⁴/4 = x⁴."},
+{q:"∫ x dx",a:"x^2/2",h:"x¹ → x²/2."},
+{q:"∫ 5 dx",a:"5x",h:"Тұрақты k-ның интегралы kx."},
+{q:"∫ (2x + 1) dx",a:"x^2+x",h:"Әр мүшені бөлек интегралдаңыз: x² + x."},
+{q:"∫ (3x² + 2x) dx",a:"x^3+x^2",h:"Әр мүшені бөлек: x³ + x²."},
+{q:"∫ cos x dx",a:"sin(x)",h:"(sin x)′ = cos x."},
+{q:"∫ sin x dx",a:"-cos(x)",h:"(−cos x)′ = sin x."},
+{q:"∫ eˣ dx",a:"e^x",h:"eˣ-тің туындысы өзіне тең."},
+{q:"∫ 2eˣ dx",a:"2e^x",h:"Тұрақты көбейткішті сыртқа шығарыңыз: 2eˣ."},
+{q:"∫ 1/x dx",a:"ln(abs(x))",h:"∫ 1/x dx = ln|x|."}],
 medium:[
-{q:"∫ x·eˣ dx",a:"e^x*(x-1)",h:"By parts: u=x, dv=eˣdx. Then eˣx − ∫eˣdx."},
-{q:"∫ sin(2x) dx",a:"-cos(2x)/2",h:"Substitute u=2x, so du=2dx."},
-{q:"∫ x² ln(x) dx",a:"x^3*ln(x)/3-x^3/9",h:"By parts: u=ln x and dv=x²dx."},
-{q:"∫ (3x + 2)⁵ dx",a:"(3x+2)^6/18",h:"Substitute u=3x+2, du=3dx."},
-{q:"∫ x cos(x) dx",a:"x*sin(x)+cos(x)",h:"By parts with u=x and dv=cos(x)dx."},
-{q:"∫ 2x/(x²+1) dx",a:"ln(x^2+1)",h:"Let u=x²+1; its derivative is 2x."},
-{q:"∫ sec²(x) dx",a:"tan(x)",h:"The derivative of tan(x) is sec²(x)."},
-{q:"∫ 1/(2x+1) dx",a:"ln(abs(2x+1))/2",h:"Use u=2x+1."},
-{q:"∫ x·sin(x) dx",a:"-x*cos(x)+sin(x)",h:"Integration by parts."}],
+{q:"∫ (x² + 1) dx",a:"x^3/3+x",h:"Дәреже ережесі: x³/3 + x."},
+{q:"∫ (eˣ + 1) dx",a:"e^x+x",h:"Әр мүшені бөлек: eˣ + x."},
+{q:"∫ (cos x + 1) dx",a:"sin(x)+x",h:"Әр мүшені бөлек: sin x + x."},
+{q:"∫ 2cos x dx",a:"2sin(x)",h:"Тұрақтыны сыртқа шығарыңыз: 2 sin x."},
+{q:"∫ 3/x dx",a:"3ln(abs(x))",h:"3 · ln|x|."},
+{q:"∫ e²ˣ dx",a:"e^(2x)/2",h:"u = 2x алмастыруы: e²ˣ/2."},
+{q:"∫ cos(2x) dx",a:"sin(2x)/2",h:"u = 2x алмастыруы: sin(2x)/2."},
+{q:"∫ sin(2x) dx",a:"-cos(2x)/2",h:"u = 2x алмастыруы: −cos(2x)/2."},
+{q:"∫ 1/(x+1) dx",a:"ln(abs(x+1))",h:"u = x+1 алмастыруы: ln|x+1|."},
+{q:"∫ 2(x+1) dx",a:"(x+1)^2",h:"u = x+1 алмастыруы: (x+1)²."},
+{q:"∫ 2x·e^(x²) dx",a:"e^(x^2)",h:"u = x², du = 2x dx. Жауабы: e^(x²)."},
+{q:"∫ 2x/(x²+1) dx",a:"ln(x^2+1)",h:"u = x²+1, du = 2x dx. Жауабы: ln(x²+1)."}],
 hard:[
-{q:"∫₀¹ 2x dx",a:"1",definite:true,h:"Antiderivative is x². Evaluate x² from 0 to 1."},
-{q:"∫₀π sin(x) dx",a:"2",definite:true,h:"Antiderivative is −cos(x). Evaluate at π and 0."},
-{q:"∫₀¹ 3x² dx",a:"1",definite:true,h:"Antiderivative is x³. Evaluate at the bounds."},
-{q:"∫ 1/(x²−1) dx",a:"ln(abs((x-1)/(x+1)))/2",h:"Use partial fractions: 1/(x²−1)=½[1/(x−1)−1/(x+1)]."},
-{q:"∫ tan(x) dx",a:"-ln(abs(cos(x)))",h:"Rewrite tan x as sin x/cos x and substitute u=cos x."},
-{q:"∫ x/(x²+4) dx",a:"ln(x^2+4)/2",h:"Substitution u=x²+4."},
-{q:"∫₀² (x+1) dx",a:"4",definite:true,h:"Antiderivative is x²/2+x. Evaluate from 0 to 2."},
-{q:"∫ cos(3x) dx",a:"sin(3x)/3",h:"Substitute u=3x."},
-{q:"∫ 1/(x²+1) dx",a:"atan(x)",h:"This is the standard arctangent integral."}]
+{q:"∫₀¹ 2x dx",a:"1",definite:true,h:"x² |₀¹ = 1 − 0 = 1."},
+{q:"∫₀² x dx",a:"2",definite:true,h:"x²/2 |₀² = 2."},
+{q:"∫₀³ 2 dx",a:"6",definite:true,h:"2x |₀³ = 6."},
+{q:"∫₀¹ 3x² dx",a:"1",definite:true,h:"x³ |₀¹ = 1."},
+{q:"∫₁² 2x dx",a:"3",definite:true,h:"x² |₁² = 4 − 1 = 3."},
+{q:"∫₀² 3x² dx",a:"8",definite:true,h:"x³ |₀² = 8."},
+{q:"∫₀¹ (2x + 1) dx",a:"2",definite:true,h:"(x² + x) |₀¹ = 2."},
+{q:"∫₀¹ 4x³ dx",a:"1",definite:true,h:"x⁴ |₀¹ = 1."},
+{q:"∫₀^π sin x dx",a:"2",definite:true,h:"−cos x |₀^π = 1 + 1 = 2."},
+{q:"∫₀^(π/2) cos x dx",a:"1",definite:true,h:"sin x |₀^(π/2) = 1."},
+{q:"∫₁^e 1/x dx",a:"1",definite:true,h:"ln x |₁^e = 1 − 0 = 1."}]
 };
+const DIFF_NAME={easy:"ЖЕҢІЛ",medium:"ОРТАША",hard:"АНЫҚТАЛҒАН"};
 function pickQuestion(){ const arr=qBank[state.difficulty]||qBank.medium; return {...arr[Math.floor(Math.random()*arr.length)]}; }
 
 /* ---------------- challenge ---------------- */
 function startChallenge(m){
   state.pending=m; state.attempts=0;
   const q=pickQuestion(); state.currentQ=q;
-  $("challengeTag").textContent=`INTEGRAL CHALLENGE · ${state.difficulty.toUpperCase()}`;
+  $("challengeTag").textContent=`ИНТЕГРАЛ ЕСЕБІ · ${DIFF_NAME[state.difficulty]||""}`;
   $("question").textContent=q.q;
-  $("questionHint").textContent=q.definite?"Enter the exact numerical value of the definite integral.":"Enter an antiderivative. The constant of integration is optional.";
+  $("questionHint").textContent=q.definite?"Жауапты сан түрінде жазыңыз.":"Алғашқы функцияны жазыңыз. +C жазбасаңыз да болады.";
   $("answer").value=""; $("feedback").textContent=""; $("feedback").className="feedback";
-  $("attempts").textContent="2 attempts remaining"; $("submitAnswer").disabled=false;
+  $("attempts").textContent="2 мүмкіндік бар"; $("submitAnswer").disabled=false;
   $("challenge").classList.remove("hidden"); $("answer").focus();
   startClock();
   if (isOnline()) net.send({t:"solving", q:q.q});
@@ -174,23 +183,23 @@ function startClock(){
     if (state.seconds<=0){ clearInterval(state.timer); wrongAnswer(true); }
   },1000);
 }
-function tokenize(s){s=s.toLowerCase().replace(/π/g,"pi").replace(/²/g,"^2").replace(/³/g,"^3").replace(/−/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/\s+/g,"").replace(/,/g,".");s=s.replace(/(\d)(x|e|pi|ln|sin|cos|tan|atan)/g,"$1*$2").replace(/(x|e|pi|\))(?=(x|e|pi|\())/g,"$1*").replace(/(\d)\(/g,"$1*(").replace(/\)(\d|x|e|p)/g,")*$1");return s}
+function tokenize(s){s=s.toLowerCase().replace(/\|([^|]+)\|/g,"(abs($1))").replace(/(atan|sin|cos|tan|ln|exp|sqrt)x/g,"$1(x)").replace(/arctg/g,"atan").replace(/tg/g,"tan").replace(/π/g,"pi").replace(/²/g,"^2").replace(/³/g,"^3").replace(/−/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/\s+/g,"").replace(/,/g,".");s=s.replace(/(\d)(x|e|pi|ln|sin|cos|tan|atan)/g,"$1*$2").replace(/(x|e|pi|\))(?=(x|e|pi|\())/g,"$1*").replace(/(\d)\(/g,"$1*(").replace(/\)(\d|x|e|p)/g,")*$1");return s}
 function parseExpression(input,x){let s=tokenize(input).replace(/\+c/g,"");let i=0;function eat(t){if(s.slice(i,i+t.length)===t){i+=t.length;return true}return false}function expr(){let v=term();while(true){if(eat("+"))v+=term();else if(eat("-"))v-=term();else break}return v}function term(){let v=power();while(true){if(eat("*"))v*=power();else if(eat("/"))v/=power();else break}return v}function power(){let v=unary();if(eat("^"))v=Math.pow(v,power());return v}function unary(){if(eat("+"))return unary();if(eat("-"))return -unary();return atom()}function atom(){if(eat("(")){let v=expr();if(!eat(")"))throw Error(")");return v}for(let fn of ["atan","sqrt","abs","sin","cos","tan","ln","log","exp"]){if(eat(fn)){if(!eat("("))throw Error("(");let v=expr();if(!eat(")"))throw Error(")");return ({atan:Math.atan,sqrt:Math.sqrt,abs:Math.abs,sin:Math.sin,cos:Math.cos,tan:Math.tan,ln:Math.log,log:Math.log,exp:Math.exp})[fn](v)}}if(eat("pi"))return Math.PI;if(eat("e"))return Math.E;if(eat("x"))return x;let m=s.slice(i).match(/^(?:\d+\.?\d*|\.\d+)/);if(m){i+=m[0].length;return Number(m[0])}throw Error("token")}let v=expr();if(i!==s.length||!Number.isFinite(v))throw Error("invalid");return v}
 function derivativeOf(input,x){const h=1e-5*Math.max(1,Math.abs(x));return (parseExpression(input,x+h)-parseExpression(input,x-h))/(2*h)}
-function equivalent(user,q){if(q.definite){try{return Math.abs(parseExpression(user,0)-parseExpression(q.a,0))<1e-3}catch{return false}}const expr=user.replace(/\+c/ig,"").replace(/c$/i,"");const pts=[0.37,0.71,1.13,1.61,2.17,2.83,-0.43,-1.27];try{return pts.every(x=>{const a=derivativeOf(expr,x),b=derivativeOf(q.a,x);return Number.isFinite(a)&&Math.abs(a-b)<0.018*Math.max(1,Math.abs(b))})}catch{return false}}
+function equivalent(user,q){if(q.definite){try{return Math.abs(parseExpression(user,0)-parseExpression(q.a,0))<1e-3}catch{return false}}const expr=user.replace(/\+c/ig,"").replace(/c$/i,"");const pts=[0.37,0.71,1.13,1.61,2.17,2.83,-0.43,-1.27];try{let ok=0;for(const x of pts){let b;try{b=derivativeOf(q.a,x)}catch{continue}if(!Number.isFinite(b))continue;let a;try{a=derivativeOf(expr,x)}catch(e){if(e.message==="invalid")continue;throw e}if(!Number.isFinite(a))continue;if(Math.abs(a-b)>=0.018*Math.max(1,Math.abs(b)))return false;ok++}return ok>=4}catch{return false}}
 
 function wrongAnswer(timeout=false){
   state.attempts++; state.totalWrong++; state.wrong[state.turn]++;
   render(); sendState();
   if (state.attempts<2){
-    $("feedback").textContent=timeout?"Time is up. Try once more.":"Not quite. Check your rule and try again.";
+    $("feedback").textContent=timeout?"Уақыт бітті. Тағы бір рет көріңіз.":"Дұрыс емес. Ережені тексеріп, қайта көріңіз.";
     if (timeout) startClock();
-    $("attempts").textContent="1 attempt remaining"; $("answer").value=""; $("answer").focus();
+    $("attempts").textContent="1 мүмкіндік қалды"; $("answer").value=""; $("answer").focus();
   } else {
     clearInterval(state.timer);
-    $("feedback").textContent=`Attempts used. A correct answer is: ${state.currentQ.a}${state.currentQ.definite?"":" + C"}. ${state.currentQ.h}`;
-    $("attempts").textContent="Move cancelled"; $("submitAnswer").disabled=true;
-    state.log.push({ok:false,text:`✗ ${nameOf(state.turn)} missed: ${state.currentQ.q}`});
+    $("feedback").textContent=`Мүмкіндік бітті. Дұрыс жауап: ${state.currentQ.a}${state.currentQ.definite?"":" + C"}. ${state.currentQ.h}`;
+    $("attempts").textContent="Жүріс жасалмады"; $("submitAnswer").disabled=true;
+    state.log.push({ok:false,text:`✗ ${nameOf(state.turn)} шеше алмады: ${state.currentQ.q}`});
     setTimeout(()=>{ closeChallenge(); cancelMove(); },3600);
   }
 }
@@ -200,8 +209,8 @@ function checkAnswer(){
   if (equivalent(val,state.currentQ)){
     clearInterval(state.timer);
     state.totalCorrect++; state.correct[state.turn]++; state.scores[state.turn]+=state.pending.capture?3:1;
-    state.log.push({ok:true,text:`✓ ${nameOf(state.turn)} solved: ${state.currentQ.q}`});
-    $("feedback").textContent="Correct! Move approved."; $("feedback").className="feedback success";
+    state.log.push({ok:true,text:`✓ ${nameOf(state.turn)} шешті: ${state.currentQ.q}`});
+    $("feedback").textContent="Дұрыс! Жүріс қабылданды."; $("feedback").className="feedback success";
     render();
     setTimeout(()=>{ const m=state.pending; closeChallenge(); applyMove(m); },550);
   } else { wrongAnswer(); $("submitAnswer").disabled=false; }
@@ -225,7 +234,7 @@ function applyMove(m){
   if (m.capture){ state.board[m.capture[0]][m.capture[1]]=null; state.captured[state.turn]++; state.scores[state.turn]+=2; }
   let crowned=false;
   if ((p.color==="blue"&&nr===0)||(p.color==="red"&&nr===7)){ crowned=!p.king; p.king=true; }
-  state.log.push({ok:true,text:`${nameOf(state.turn)} moved ${String.fromCharCode(65+c)}${8-r} → ${String.fromCharCode(65+nc)}${8-nr}${m.capture?" · capture":""}${crowned?" · king":""}`});
+  state.log.push({ok:true,text:`${nameOf(state.turn)}: ${String.fromCharCode(65+c)}${8-r} → ${String.fromCharCode(65+nc)}${8-nr}${m.capture?" · ұрды":""}${crowned?" · дамка":""}`});
   if (m.capture && !crowned){
     const follow=movesFor(state.board,nr,nc,true);
     if (follow.length){
@@ -253,7 +262,7 @@ function cpuTurn(){
   if (!moves.length){ finish("blue"); return; }
   const m = moves.sort((a,b)=>(b.capture?10:0)+(Math.random()*2)-(a.capture?10:0)-(Math.random()*2))[0];
   state.currentQ=pickQuestion(); state.totalCorrect++; state.correct.red++; state.scores.red+=m.capture?3:1;
-  state.log.push({ok:true,text:`RED solved ${state.currentQ.q}`});
+  state.log.push({ok:true,text:`✓ Компьютер шешті: ${state.currentQ.q}`});
   applyMove(m);
 }
 function finish(winner){
@@ -265,14 +274,14 @@ function showResult(){
   const winner=state.winner;
   const total=state.totalCorrect+state.totalWrong, acc=total?Math.round(state.totalCorrect/total*100):0;
   const d=Math.floor((Date.now()-state.started)/1000), fmt=`${String(Math.floor(d/60)).padStart(2,"0")}:${String(d%60).padStart(2,"0")}`;
-  let title = nameOf(winner).toUpperCase()+" WINS", sub = winner==="blue"?"A brilliant display of strategy and calculus.":"The board has a new champion.";
-  if (isOnline()){ const won = winner===myColor(); title = won?"YOU WIN":nameOf(winner).toUpperCase()+" WINS"; sub = won?"A brilliant display of strategy and calculus.":"Good game. Ask for a rematch!"; }
+  let title = nameOf(winner).toUpperCase()+" ЖЕҢДІ", sub = "Тамаша ойын! Стратегия мен интеграл бірге жеңді.";
+  if (isOnline()){ const won = winner===myColor(); title = won?"СІЗ ЖЕҢДІҢІЗ":nameOf(winner).toUpperCase()+" ЖЕҢДІ"; sub = won?"Тамаша ойын! Стратегия мен интеграл бірге жеңді.":"Жақсы ойын болды. Қайта ойнап көріңіз!"; }
   $("winner").textContent=title; $("winner").style.color=winner==="blue"?"#69b4ff":"#ff7184";
   $("resultSubtitle").textContent=sub;
   $("finalScore").textContent=`${state.scores.blue}–${state.scores.red}`; $("finalAccuracy").textContent=acc+"%";
   $("finalCorrect").textContent=state.totalCorrect; $("finalWrong").textContent=state.totalWrong;
   $("finalCaptures").textContent=state.captured.blue+state.captured.red; $("duration").textContent=fmt;
-  $("againBtn").textContent = isOnline() ? "Rematch →" : "Play again →";
+  $("againBtn").textContent = isOnline() ? "Қайта ойнау →" : "Тағы ойнау →";
   $("result").classList.remove("hidden");
   const hist=loadStats(); hist.games=(hist.games||0)+1; hist.best=Math.max(hist.best||0,acc);
   try{ localStorage.setItem("ic_stats",JSON.stringify(hist)); }catch{}
@@ -285,11 +294,11 @@ function freshGame(){
   Object.assign(state,{board:initialBoard(),turn:"blue",selected:null,legal:[],pending:null,scores:{blue:0,red:0},correct:{blue:0,red:0},wrong:{blue:0,red:0},captured:{blue:0,red:0},attempts:0,totalCorrect:0,totalWrong:0,started:Date.now(),log:[],chain:false,chainPiece:null,finished:false,winner:null,oppSolving:null});
 }
 function showGame(){
-  $("blueLabel").textContent = isOnline() ? (myColor()==="blue"?"YOU":"OPPONENT") : "YOU";
-  $("redLabel").textContent = isOnline() ? (myColor()==="red"?"YOU":"OPPONENT") : (state.mode==="cpu"?"COMPUTER":"PLAYER 2");
+  $("blueLabel").textContent = isOnline() ? (myColor()==="blue"?"СІЗ":"ҚАРСЫЛАС") : "1-ОЙЫНШЫ";
+  $("redLabel").textContent = isOnline() ? (myColor()==="red"?"СІЗ":"ҚАРСЫЛАС") : (state.mode==="cpu"?"КОМПЬЮТЕР":"2-ОЙЫНШЫ");
   $("blueName").textContent = nameOf("blue").toUpperCase();
   $("redName").textContent = nameOf("red").toUpperCase();
-  $("newGameBtn").textContent = isOnline() ? "Leave match" : "New match ↗";
+  $("newGameBtn").textContent = isOnline() ? "Ойыннан шығу" : "Жаңа ойын ↗";
   $("setup").classList.add("hidden"); $("game").classList.remove("hidden"); $("result").classList.add("hidden");
   render();
 }
@@ -342,7 +351,7 @@ function banner(msg, actionLabel, action){
 }
 function myNickname(){
   let n=$("nickname").value.trim().replace(/\s+/g," ").slice(0,18);
-  if (!n){ setLobby("Enter your name first.",true); $("nickname").focus(); return null; }
+  if (!n){ setLobby("Алдымен атыңызды жазыңыз.",true); $("nickname").focus(); return null; }
   try{ localStorage.setItem("ic_name",n); }catch{}
   return n;
 }
@@ -353,7 +362,7 @@ function teardown(){
   banner(null);
 }
 function needPeer(){
-  if (typeof window.Peer!=="function"){ setLobby("Online play could not load. Check the internet connection and reload the page.",true); return false; }
+  if (typeof window.Peer!=="function"){ setLobby("Онлайн ойын жүктелмеді. Интернетті тексеріп, бетті жаңартыңыз.",true); return false; }
   return true;
 }
 function wireConn(conn){
@@ -364,10 +373,10 @@ function wireConn(conn){
 }
 function onDisconnect(){
   if (net.oppLeft) return;
-  if (!isOnline() || $("game").classList.contains("hidden")){ if(net.role==="host"){ setLobby("Your classmate left. Waiting for someone to join…"); } return; }
+  if (!isOnline() || $("game").classList.contains("hidden")){ if(net.role==="host"){ setLobby("Қарсылас шығып кетті. Біреудің қосылуын күтудеміз…"); } return; }
   state.oppSolving=null; render();
-  if (net.role==="host") banner("Your opponent disconnected. Waiting for them to come back with the same code…");
-  else banner("Connection to the host was lost.","Reconnect",()=>joinRoom(net.code,true));
+  if (net.role==="host") banner("Қарсыласпен байланыс үзілді. Сол кодпен қайта кіруін күтудеміз…");
+  else banner("Бөлме иесімен байланыс үзілді.","Қайта қосылу",()=>joinRoom(net.code,true));
 }
 
 function createRoom(){
@@ -379,17 +388,17 @@ function createRoom(){
   const tryOpen = (attempt) => {
     net.code=Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join("");
     const peer=new Peer(PREFIX+net.code, peerOptions()); net.peer=peer;
-    setLobby("Creating room…");
+    setLobby("Бөлме ашылып жатыр…");
     peer.on("open", ()=>{
       $("roomCode").textContent=net.code; $("waiting").classList.remove("hidden"); $("onlineForm").classList.add("hidden");
-      setLobby("Share this code with your classmate. The game starts when they join.");
+      setLobby("Осы кодты досыңызға жіберіңіз. Ол қосылғанда ойын басталады.");
     });
     peer.on("connection", conn=>wireConn(conn));
     peer.on("disconnected", ()=>{ try{ peer.reconnect(); }catch{} });
     peer.on("error", err=>{
       if (err.type==="unavailable-id" && attempt<4){ try{peer.destroy();}catch{} tryOpen(attempt+1); return; }
       if (err.type==="peer-unavailable") return;
-      setLobby("Connection problem: "+(err.type||"unknown")+". Try again.",true);
+      setLobby("Байланыс қатесі ("+(err.type||"белгісіз")+"). Қайта көріңіз.",true);
     });
   };
   tryOpen(0);
@@ -397,14 +406,14 @@ function createRoom(){
 function joinRoom(code, rejoin=false){
   if (!needPeer()) return;
   code=(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if (code.length!==5){ setLobby("Room codes have 5 characters.",true); return; }
+  if (code.length!==5){ setLobby("Бөлме коды 5 таңбадан тұрады.",true); return; }
   const name = rejoin ? net.myName : myNickname(); if (!name) return;
   teardown();
   net.role="guest"; net.code=code; net.myName=name;
-  setLobby("Connecting to room "+code+"…");
-  if (rejoin) banner("Reconnecting…");
+  setLobby(code+" бөлмесіне қосылуда…");
+  if (rejoin) banner("Қайта қосылуда…");
   const peer=new Peer(peerOptions()); net.peer=peer;
-  const timeout=setTimeout(()=>{ if(!net.connected){ const m="Could not reach room "+code+". Check the code and that your classmate still has the game open."; setLobby(m,true); if(rejoin) banner(m,"Try again",()=>joinRoom(code,true)); } },15000);
+  const timeout=setTimeout(()=>{ if(!net.connected){ const m=code+" бөлмесіне қосылу мүмкін болмады. Кодты және досыңыздың ойынды жаппағанын тексеріңіз."; setLobby(m,true); if(rejoin) banner(m,"Қайта көру",()=>joinRoom(code,true)); } },15000);
   peer.on("open", ()=>{
     const conn=peer.connect(PREFIX+code,{reliable:true});
     wireConn(conn);
@@ -412,8 +421,8 @@ function joinRoom(code, rejoin=false){
   });
   peer.on("error", err=>{
     clearTimeout(timeout);
-    const m = err.type==="peer-unavailable" ? "Room "+code+" was not found. Check the code." : "Connection problem: "+(err.type||"unknown")+".";
-    setLobby(m,true); if (rejoin) banner(m,"Try again",()=>joinRoom(code,true));
+    const m = err.type==="peer-unavailable" ? code+" бөлмесі табылмады. Кодты тексеріңіз." : "Байланыс қатесі ("+(err.type||"белгісіз")+").";
+    setLobby(m,true); if (rejoin) banner(m,"Қайта көру",()=>joinRoom(code,true));
   });
 }
 function hostStart(resume){
@@ -430,7 +439,7 @@ function onData(msg,conn){
   switch (msg.t){
     case "hello": {
       if (net.role!=="host") return;
-      const name=String(msg.name||"Player 2").slice(0,18);
+      const name=String(msg.name||"2-ойыншы").slice(0,18);
       const busy = net.conn && net.conn!==conn && net.conn.open && net.connected;
       // The same student coming back (e.g. after a page reload) takes the seat back; anyone else is turned away.
       if (busy && name!==net.names.red){ conn.send({t:"full"}); setTimeout(()=>conn.close(),300); return; }
@@ -442,7 +451,7 @@ function onData(msg,conn){
     case "start":
       if (net.role!=="guest") return;
       net.connected=true; net.oppLeft=false; state.mode="online";
-      net.names={blue:String(msg.names?.blue||"Player 1").slice(0,18), red:String(msg.names?.red||net.myName).slice(0,18)};
+      net.names={blue:String(msg.names?.blue||"1-ойыншы").slice(0,18), red:String(msg.names?.red||net.myName).slice(0,18)};
       banner(null);
       for (const k of SHARED) if (msg.s && k in msg.s) state[k]=msg.s[k];
       showGame(); receiveState(msg.s||{});
@@ -452,13 +461,13 @@ function onData(msg,conn){
     case "idle": state.oppSolving=null; render(); break;
     case "rematch":
       if (net.role==="host") hostStart(false);
-      else { $("result").classList.add("hidden"); banner("Starting a rematch…"); }
+      else { $("result").classList.add("hidden"); banner("Жаңа ойын басталуда…"); }
       break;
     case "bye":
       net.connected=false; net.oppLeft=true;
-      banner(nameOf(net.role==="host"?"red":"blue")+" left the match.","Back to home",()=>{ teardown(); showHome(); });
+      banner(nameOf(net.role==="host"?"red":"blue")+" ойыннан шықты.","Басты бетке",()=>{ teardown(); showHome(); });
       break;
-    case "full": setLobby("That room already has two players.",true); teardown(); break;
+    case "full": setLobby("Бұл бөлмеде екі ойыншы бар.",true); teardown(); break;
   }
 }
 function leaveOnline(){ net.send({t:"bye"}); setTimeout(()=>{ teardown(); showHome(); },150); }
@@ -478,20 +487,20 @@ $("joinBtn").onclick=()=>joinRoom($("joinCode").value);
 $("joinCode").addEventListener("keydown",e=>{ if(e.key==="Enter") joinRoom($("joinCode").value); });
 $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5); });
 $("cancelRoom").onclick=()=>{ teardown(); syncSetup(); };
-$("copyCode").onclick=async()=>{ try{ await navigator.clipboard.writeText(net.code); $("copyCode").textContent="Copied"; setTimeout(()=>$("copyCode").textContent="Copy code",1500);}catch{} };
+$("copyCode").onclick=async()=>{ try{ await navigator.clipboard.writeText(net.code); $("copyCode").textContent="Көшірілді"; setTimeout(()=>$("copyCode").textContent="Кодты көшіру",1500);}catch{} };
 try{ $("nickname").value=localStorage.getItem("ic_name")||""; }catch{}
 
 $("startBtn").onclick=newGame;
 $("newGameBtn").onclick=()=> isOnline()
-  ? askConfirm("Leave this match?","Your opponent will be told you left.",leaveOnline)
-  : askConfirm("Start a new match?","Current progress will be lost.",newGame);
+  ? askConfirm("Ойыннан шығасыз ба?","Қарсыласыңызға шыққаныңыз туралы хабар барады.",leaveOnline)
+  : askConfirm("Жаңа ойын бастайсыз ба?","Қазіргі ойын жоғалады.",newGame);
 $("submitAnswer").onclick=checkAnswer;
 $("answer").addEventListener("keydown",e=>{ if(e.key==="Enter") checkAnswer(); });
-$("closeChallenge").onclick=()=>askConfirm("Cancel this move?","The move will not be made.",()=>{ closeChallenge(); cancelMove(); });
+$("closeChallenge").onclick=()=>askConfirm("Жүрістен бас тартасыз ба?","Бұл жүріс жасалмайды.",()=>{ closeChallenge(); cancelMove(); });
 $("againBtn").onclick=()=>{
   if (!isOnline()){ newGame(); return; }
-  if (!net.connected){ banner("Your opponent is not connected."); return; }
-  if (net.role==="host") hostStart(false); else { net.send({t:"rematch"}); $("result").classList.add("hidden"); banner("Rematch requested…"); }
+  if (!net.connected){ banner("Қарсылас қосылмаған."); return; }
+  if (net.role==="host") hostStart(false); else { net.send({t:"rematch"}); $("result").classList.add("hidden"); banner("Қайта ойнауға сұраныс жіберілді…"); }
 };
 $("homeBtn").onclick=()=>{ if (isOnline()) leaveOnline(); else showHome(); };
 $("helpBtn").onclick=$("rulesBtn").onclick=()=>$("help").classList.remove("hidden");
