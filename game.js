@@ -88,12 +88,13 @@ function render(){
   $("rightCount").textContent = state.totalCorrect; $("wrongCount").textContent = state.totalWrong;
   const log = $("moveLog"); log.innerHTML = "";
   if (!state.log.length) log.textContent = "Жүрістер тарихы осында шығады.";
-  for (const x of state.log.slice(-12)){ const d=document.createElement("div"); d.className=x.ok?"good":"bad"; d.textContent=x.text; log.append(d); }
+  for (const x of state.log.slice(-12)){ const d=document.createElement("div"); d.className=x.ok?"good":"bad"; d.append(document.createTextNode(x.text+(x.tex?" ":""))); if(x.tex){ const m=document.createElement("span"); tex(m,x.tex); d.append(m); } log.append(d); }
   let status;
-  if (isOnline() && state.oppSolving && !mine) status = nameOf(state.turn).toUpperCase()+" ЕСЕП ШЫҒАРУДА: "+state.oppSolving;
+  const bs=$("boardStatus");
+  if (isOnline() && state.oppSolving && !mine){ bs.textContent=nameOf(state.turn).toUpperCase()+" ЕСЕП ШЫҒАРУДА: "; const m=document.createElement("span"); m.className="status-math"; tex(m,state.oppSolving); bs.append(m); status=null; }
   else if (isOnline() && !mine) status = "ҚАРСЫЛАСТЫҢ ЖҮРІСІ";
   else status = state.chain ? "ҰРУДЫ ЖАЛҒАСТЫРЫҢЫЗ" : (allMoves(state.board,state.turn).some(m=>m.capture) ? "ҰРУ МІНДЕТТІ" : "ДОЙБЫНЫ ТАҢДАҢЫЗ");
-  $("boardStatus").textContent = status;
+  if (status!==null) bs.textContent = status;
   $("topLeft").innerHTML = flip ? 'ҚЫЗЫЛ <small>▲</small>' : 'КӨК <small>▲</small>';
   $("topRight").innerHTML = flip ? 'КӨК <small>▼</small>' : 'ҚЫЗЫЛ <small>▼</small>';
 }
@@ -118,105 +119,122 @@ function selectPiece(r,c){
   state.selected=[r,c]; state.legal=moves; render();
 }
 
-/* ---------------- questions ---------------- */
+/* ---------------- questions (multiple choice, LaTeX) ----------------
+   q: the integral, a: correct option, w: three wrong options, h: short worked step */
+const Q = (q,a,w,h) => ({q,a,w,h});
 const qBank = {
 easy:[
-{q:"∫ 2x dx",a:"x^2",h:"Дәреже ережесі: ∫xⁿdx = xⁿ⁺¹/(n+1). Сонда 2·x²/2 = x²."},
-{q:"∫ 3x² dx",a:"x^3",h:"3·x³/3 = x³."},
-{q:"∫ 4x³ dx",a:"x^4",h:"4·x⁴/4 = x⁴."},
-{q:"∫ x dx",a:"x^2/2",h:"x¹ → x²/2."},
-{q:"∫ 5 dx",a:"5x",h:"Тұрақты k-ның интегралы kx."},
-{q:"∫ (2x + 1) dx",a:"x^2+x",h:"Әр мүшені бөлек интегралдаңыз: x² + x."},
-{q:"∫ (3x² + 2x) dx",a:"x^3+x^2",h:"Әр мүшені бөлек: x³ + x²."},
-{q:"∫ cos x dx",a:"sin(x)",h:"(sin x)′ = cos x."},
-{q:"∫ sin x dx",a:"-cos(x)",h:"(−cos x)′ = sin x."},
-{q:"∫ eˣ dx",a:"e^x",h:"eˣ-тің туындысы өзіне тең."},
-{q:"∫ 2eˣ dx",a:"2e^x",h:"Тұрақты көбейткішті сыртқа шығарыңыз: 2eˣ."},
-{q:"∫ 1/x dx",a:"ln(abs(x))",h:"∫ 1/x dx = ln|x|."}],
+Q("\\int 2x\\,dx","x^{2}+C",["2x^{2}+C","\\dfrac{x^{2}}{2}+C","2+C"],"\\int x^{n}dx=\\dfrac{x^{n+1}}{n+1}+C \\;\\Rightarrow\\; 2\\cdot\\dfrac{x^{2}}{2}=x^{2}"),
+Q("\\int 3x^{2}\\,dx","x^{3}+C",["6x+C","3x^{3}+C","\\dfrac{x^{3}}{3}+C"],"3\\cdot\\dfrac{x^{3}}{3}=x^{3}"),
+Q("\\int 4x^{3}\\,dx","x^{4}+C",["12x^{2}+C","4x^{4}+C","\\dfrac{x^{4}}{4}+C"],"4\\cdot\\dfrac{x^{4}}{4}=x^{4}"),
+Q("\\int x\\,dx","\\dfrac{x^{2}}{2}+C",["x^{2}+C","1+C","2x^{2}+C"],"\\int x^{1}dx=\\dfrac{x^{2}}{2}+C"),
+Q("\\int x^{5}\\,dx","\\dfrac{x^{6}}{6}+C",["5x^{4}+C","x^{6}+C","\\dfrac{x^{5}}{5}+C"],"\\int x^{5}dx=\\dfrac{x^{6}}{6}+C"),
+Q("\\int 5\\,dx","5x+C",["5+C","\\dfrac{5x^{2}}{2}+C","x^{5}+C"],"\\int k\\,dx=kx+C"),
+Q("\\int (2x+1)\\,dx","x^{2}+x+C",["x^{2}+C","2x^{2}+x+C","2+C"],"\\int 2x\\,dx+\\int 1\\,dx=x^{2}+x+C"),
+Q("\\int \\cos x\\,dx","\\sin x+C",["-\\sin x+C","\\cos x+C","-\\cos x+C"],"(\\sin x)'=\\cos x"),
+Q("\\int \\sin x\\,dx","-\\cos x+C",["\\cos x+C","-\\sin x+C","\\sin x+C"],"(-\\cos x)'=\\sin x"),
+Q("\\int e^{x}\\,dx","e^{x}+C",["xe^{x-1}+C","\\dfrac{e^{x+1}}{x+1}+C","e+C"],"(e^{x})'=e^{x}"),
+Q("\\int 2e^{x}\\,dx","2e^{x}+C",["e^{2x}+C","2xe^{x}+C","\\dfrac{e^{x}}{2}+C"],"\\int k\\,e^{x}dx=k\\,e^{x}+C"),
+Q("\\int \\dfrac{1}{x}\\,dx","\\ln|x|+C",["-\\dfrac{1}{x^{2}}+C","\\dfrac{1}{x^{2}}+C","x+C"],"(\\ln|x|)'=\\dfrac{1}{x}"),
+Q("\\int \\dfrac{1}{x^{2}}\\,dx","-\\dfrac{1}{x}+C",["\\dfrac{1}{x}+C","-\\dfrac{2}{x^{3}}+C","\\ln x^{2}+C"],"\\int x^{-2}dx=\\dfrac{x^{-1}}{-1}=-\\dfrac{1}{x}"),
+Q("\\int \\sqrt{x}\\,dx","\\dfrac{2}{3}x^{\\frac{3}{2}}+C",["\\dfrac{1}{2\\sqrt{x}}+C","\\dfrac{3}{2}x^{\\frac{3}{2}}+C","x^{\\frac{3}{2}}+C"],"\\int x^{\\frac{1}{2}}dx=\\dfrac{x^{\\frac{3}{2}}}{\\frac{3}{2}}=\\dfrac{2}{3}x^{\\frac{3}{2}}")],
 medium:[
-{q:"∫ (x² + 1) dx",a:"x^3/3+x",h:"Дәреже ережесі: x³/3 + x."},
-{q:"∫ (eˣ + 1) dx",a:"e^x+x",h:"Әр мүшені бөлек: eˣ + x."},
-{q:"∫ (cos x + 1) dx",a:"sin(x)+x",h:"Әр мүшені бөлек: sin x + x."},
-{q:"∫ 2cos x dx",a:"2sin(x)",h:"Тұрақтыны сыртқа шығарыңыз: 2 sin x."},
-{q:"∫ 3/x dx",a:"3ln(abs(x))",h:"3 · ln|x|."},
-{q:"∫ e²ˣ dx",a:"e^(2x)/2",h:"u = 2x алмастыруы: e²ˣ/2."},
-{q:"∫ cos(2x) dx",a:"sin(2x)/2",h:"u = 2x алмастыруы: sin(2x)/2."},
-{q:"∫ sin(2x) dx",a:"-cos(2x)/2",h:"u = 2x алмастыруы: −cos(2x)/2."},
-{q:"∫ 1/(x+1) dx",a:"ln(abs(x+1))",h:"u = x+1 алмастыруы: ln|x+1|."},
-{q:"∫ 2(x+1) dx",a:"(x+1)^2",h:"u = x+1 алмастыруы: (x+1)²."},
-{q:"∫ 2x·e^(x²) dx",a:"e^(x^2)",h:"u = x², du = 2x dx. Жауабы: e^(x²)."},
-{q:"∫ 2x/(x²+1) dx",a:"ln(x^2+1)",h:"u = x²+1, du = 2x dx. Жауабы: ln(x²+1)."}],
+Q("\\int (x^{2}+1)\\,dx","\\dfrac{x^{3}}{3}+x+C",["x^{3}+x+C","2x+C","\\dfrac{x^{3}}{3}+C"],"\\dfrac{x^{3}}{3}+x+C"),
+Q("\\int (3x^{2}+2x)\\,dx","x^{3}+x^{2}+C",["6x+2+C","3x^{3}+2x^{2}+C","\\dfrac{x^{3}}{3}+\\dfrac{x^{2}}{2}+C"],"3\\cdot\\dfrac{x^{3}}{3}+2\\cdot\\dfrac{x^{2}}{2}=x^{3}+x^{2}"),
+Q("\\int (e^{x}+1)\\,dx","e^{x}+x+C",["e^{x}+C","e^{x}+1+C","xe^{x}+C"],"\\int e^{x}dx+\\int 1\\,dx=e^{x}+x+C"),
+Q("\\int 2\\cos x\\,dx","2\\sin x+C",["-2\\sin x+C","2\\cos x+C","\\sin 2x+C"],"2\\int\\cos x\\,dx=2\\sin x+C"),
+Q("\\int \\dfrac{3}{x}\\,dx","3\\ln|x|+C",["\\dfrac{3}{x^{2}}+C","-\\dfrac{3}{x^{2}}+C","3x+C"],"3\\int\\dfrac{1}{x}dx=3\\ln|x|+C"),
+Q("\\int \\dfrac{1}{\\sqrt{x}}\\,dx","2\\sqrt{x}+C",["\\dfrac{\\sqrt{x}}{2}+C","\\sqrt{x}+C","-\\dfrac{1}{2x\\sqrt{x}}+C"],"\\int x^{-\\frac{1}{2}}dx=\\dfrac{x^{\\frac{1}{2}}}{\\frac{1}{2}}=2\\sqrt{x}"),
+Q("\\int e^{2x}\\,dx","\\dfrac{e^{2x}}{2}+C",["2e^{2x}+C","e^{2x}+C","\\dfrac{e^{2x+1}}{2x+1}+C"],"u=2x,\\; du=2\\,dx \\;\\Rightarrow\\; \\dfrac{1}{2}e^{2x}"),
+Q("\\int \\cos 2x\\,dx","\\dfrac{\\sin 2x}{2}+C",["2\\sin 2x+C","\\sin 2x+C","-\\dfrac{\\sin 2x}{2}+C"],"u=2x \\;\\Rightarrow\\; \\dfrac{1}{2}\\sin 2x"),
+Q("\\int \\sin 2x\\,dx","-\\dfrac{\\cos 2x}{2}+C",["\\dfrac{\\cos 2x}{2}+C","-2\\cos 2x+C","\\cos 2x+C"],"u=2x \\;\\Rightarrow\\; -\\dfrac{1}{2}\\cos 2x"),
+Q("\\int \\dfrac{1}{x+1}\\,dx","\\ln|x+1|+C",["\\dfrac{1}{(x+1)^{2}}+C","-\\dfrac{1}{(x+1)^{2}}+C","\\ln|x|+1+C"],"u=x+1,\\; du=dx \\;\\Rightarrow\\; \\ln|x+1|"),
+Q("\\int 2(x+1)\\,dx","(x+1)^{2}+C",["2(x+1)^{2}+C","\\dfrac{(x+1)^{2}}{2}+C","2+C"],"u=x+1 \\;\\Rightarrow\\; 2\\cdot\\dfrac{u^{2}}{2}=(x+1)^{2}"),
+Q("\\int 2x\\,e^{x^{2}}\\,dx","e^{x^{2}}+C",["2e^{x^{2}}+C","x^{2}e^{x^{2}}+C","e^{2x}+C"],"u=x^{2},\\; du=2x\\,dx \\;\\Rightarrow\\; \\int e^{u}du=e^{x^{2}}"),
+Q("\\int \\dfrac{2x}{x^{2}+1}\\,dx","\\ln(x^{2}+1)+C",["\\dfrac{1}{x^{2}+1}+C","2\\ln(x^{2}+1)+C","\\ln|2x|+C"],"u=x^{2}+1,\\; du=2x\\,dx \\;\\Rightarrow\\; \\int\\dfrac{du}{u}=\\ln(x^{2}+1)")],
 hard:[
-{q:"∫₀¹ 2x dx",a:"1",definite:true,h:"x² |₀¹ = 1 − 0 = 1."},
-{q:"∫₀² x dx",a:"2",definite:true,h:"x²/2 |₀² = 2."},
-{q:"∫₀³ 2 dx",a:"6",definite:true,h:"2x |₀³ = 6."},
-{q:"∫₀¹ 3x² dx",a:"1",definite:true,h:"x³ |₀¹ = 1."},
-{q:"∫₁² 2x dx",a:"3",definite:true,h:"x² |₁² = 4 − 1 = 3."},
-{q:"∫₀² 3x² dx",a:"8",definite:true,h:"x³ |₀² = 8."},
-{q:"∫₀¹ (2x + 1) dx",a:"2",definite:true,h:"(x² + x) |₀¹ = 2."},
-{q:"∫₀¹ 4x³ dx",a:"1",definite:true,h:"x⁴ |₀¹ = 1."},
-{q:"∫₀^π sin x dx",a:"2",definite:true,h:"−cos x |₀^π = 1 + 1 = 2."},
-{q:"∫₀^(π/2) cos x dx",a:"1",definite:true,h:"sin x |₀^(π/2) = 1."},
-{q:"∫₁^e 1/x dx",a:"1",definite:true,h:"ln x |₁^e = 1 − 0 = 1."}]
+Q("\\int_{0}^{1} 2x\\,dx","1",["2","\\dfrac{1}{2}","0"],"x^{2}\\Big|_{0}^{1}=1-0=1"),
+Q("\\int_{0}^{2} x\\,dx","2",["4","1","\\dfrac{1}{2}"],"\\dfrac{x^{2}}{2}\\Big|_{0}^{2}=\\dfrac{4}{2}=2"),
+Q("\\int_{0}^{3} 2\\,dx","6",["3","2","9"],"2x\\Big|_{0}^{3}=6"),
+Q("\\int_{0}^{1} 3x^{2}\\,dx","1",["3","\\dfrac{1}{3}","2"],"x^{3}\\Big|_{0}^{1}=1"),
+Q("\\int_{1}^{2} 2x\\,dx","3",["4","2","1"],"x^{2}\\Big|_{1}^{2}=4-1=3"),
+Q("\\int_{0}^{2} 3x^{2}\\,dx","8",["12","6","4"],"x^{3}\\Big|_{0}^{2}=8"),
+Q("\\int_{0}^{1} (2x+1)\\,dx","2",["1","3","\\dfrac{3}{2}"],"(x^{2}+x)\\Big|_{0}^{1}=2"),
+Q("\\int_{0}^{1} 4x^{3}\\,dx","1",["4","\\dfrac{1}{4}","3"],"x^{4}\\Big|_{0}^{1}=1"),
+Q("\\int_{0}^{\\pi} \\sin x\\,dx","2",["0","1","\\pi"],"-\\cos x\\Big|_{0}^{\\pi}=1+1=2"),
+Q("\\int_{0}^{\\frac{\\pi}{2}} \\cos x\\,dx","1",["0","-1","\\dfrac{\\pi}{2}"],"\\sin x\\Big|_{0}^{\\frac{\\pi}{2}}=1-0=1"),
+Q("\\int_{1}^{e} \\dfrac{1}{x}\\,dx","1",["e","0","e-1"],"\\ln x\\Big|_{1}^{e}=1-0=1"),
+Q("\\int_{1}^{2} \\dfrac{1}{x^{2}}\\,dx","\\dfrac{1}{2}",["1","-\\dfrac{1}{2}","\\dfrac{3}{4}"],"-\\dfrac{1}{x}\\Big|_{1}^{2}=-\\dfrac{1}{2}+1=\\dfrac{1}{2}"),
+Q("\\int_{0}^{4} \\sqrt{x}\\,dx","\\dfrac{16}{3}",["8","\\dfrac{8}{3}","4"],"\\dfrac{2}{3}x^{\\frac{3}{2}}\\Big|_{0}^{4}=\\dfrac{2}{3}\\cdot 8=\\dfrac{16}{3}")]
 };
 const DIFF_NAME={easy:"ЖЕҢІЛ",medium:"ОРТАША",hard:"АНЫҚТАЛҒАН"};
-function pickQuestion(){ const arr=qBank[state.difficulty]||qBank.medium; return {...arr[Math.floor(Math.random()*arr.length)]}; }
+const QTIME=30;
+const decks={};
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+// Deal questions from a shuffled deck so the same one doesn't come back until all have been asked.
+function pickQuestion(){
+  const lv=qBank[state.difficulty]?state.difficulty:"easy";
+  if(!decks[lv]||!decks[lv].length) decks[lv]=shuffle(qBank[lv].slice());
+  return decks[lv].pop();
+}
+function tex(el,s,display=false){
+  el.textContent="";
+  if(window.katex){ try{ window.katex.render(String(s),el,{displayMode:display,throwOnError:false,strict:false,trust:false,maxSize:20,maxExpand:200}); return; }catch{} }
+  el.textContent=s;
+}
 
 /* ---------------- challenge ---------------- */
 function startChallenge(m){
-  state.pending=m; state.attempts=0;
+  state.pending=m; state.answered=false;
   const q=pickQuestion(); state.currentQ=q;
+  state.options=shuffle([{t:q.a,ok:true},...q.w.map(t=>({t,ok:false}))]);
   $("challengeTag").textContent=`ИНТЕГРАЛ ЕСЕБІ · ${DIFF_NAME[state.difficulty]||""}`;
-  $("question").textContent=q.q;
-  $("questionHint").textContent=q.definite?"Жауапты сан түрінде жазыңыз.":"Алғашқы функцияны жазыңыз. +C жазбасаңыз да болады.";
-  $("answer").value=""; $("feedback").textContent=""; $("feedback").className="feedback";
-  $("attempts").textContent="2 мүмкіндік бар"; $("submitAnswer").disabled=false;
-  $("challenge").classList.remove("hidden"); $("answer").focus();
+  tex($("question"),q.q,true);
+  const box=$("options"); box.innerHTML="";
+  state.options.forEach((o,i)=>{
+    const b=document.createElement("button"); b.className="opt"; b.type="button";
+    const k=document.createElement("span"); k.className="opt-key"; k.textContent="ABCD"[i];
+    const v=document.createElement("span"); v.className="opt-val"; tex(v,o.t);
+    b.append(k,v); b.onclick=()=>choose(i); box.append(b);
+  });
+  $("feedback").textContent=""; $("feedback").className="feedback"; $("explain").textContent=""; $("explain").classList.add("hidden");
+  $("challenge").classList.remove("hidden");
+  setTimeout(()=>box.querySelector(".opt")?.focus(),50);
   startClock();
   if (isOnline()) net.send({t:"solving", q:q.q});
 }
 function startClock(){
-  state.seconds=45; $("timer").textContent="45"; $("timerBar").style.width="100%";
+  state.seconds=QTIME; $("timer").textContent=QTIME; $("timerBar").style.width="100%";
   clearInterval(state.timer);
   state.timer=setInterval(()=>{
-    state.seconds--; $("timer").textContent=state.seconds; $("timerBar").style.width=(state.seconds/45*100)+"%";
-    if (state.seconds<=0){ clearInterval(state.timer); wrongAnswer(true); }
+    state.seconds--; $("timer").textContent=state.seconds; $("timerBar").style.width=(state.seconds/QTIME*100)+"%";
+    if (state.seconds<=0){ clearInterval(state.timer); choose(-1); }
   },1000);
 }
-function tokenize(s){s=s.toLowerCase().replace(/\|([^|]+)\|/g,"(abs($1))").replace(/(atan|sin|cos|tan|ln|exp|sqrt)x/g,"$1(x)").replace(/arctg/g,"atan").replace(/tg/g,"tan").replace(/π/g,"pi").replace(/²/g,"^2").replace(/³/g,"^3").replace(/−/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/\s+/g,"").replace(/,/g,".");s=s.replace(/(\d)(x|e|pi|ln|sin|cos|tan|atan)/g,"$1*$2").replace(/(x|e|pi|\))(?=(x|e|pi|\())/g,"$1*").replace(/(\d)\(/g,"$1*(").replace(/\)(\d|x|e|p)/g,")*$1");return s}
-function parseExpression(input,x){let s=tokenize(input).replace(/\+c/g,"");let i=0;function eat(t){if(s.slice(i,i+t.length)===t){i+=t.length;return true}return false}function expr(){let v=term();while(true){if(eat("+"))v+=term();else if(eat("-"))v-=term();else break}return v}function term(){let v=power();while(true){if(eat("*"))v*=power();else if(eat("/"))v/=power();else break}return v}function power(){let v=unary();if(eat("^"))v=Math.pow(v,power());return v}function unary(){if(eat("+"))return unary();if(eat("-"))return -unary();return atom()}function atom(){if(eat("(")){let v=expr();if(!eat(")"))throw Error(")");return v}for(let fn of ["atan","sqrt","abs","sin","cos","tan","ln","log","exp"]){if(eat(fn)){if(!eat("("))throw Error("(");let v=expr();if(!eat(")"))throw Error(")");return ({atan:Math.atan,sqrt:Math.sqrt,abs:Math.abs,sin:Math.sin,cos:Math.cos,tan:Math.tan,ln:Math.log,log:Math.log,exp:Math.exp})[fn](v)}}if(eat("pi"))return Math.PI;if(eat("e"))return Math.E;if(eat("x"))return x;let m=s.slice(i).match(/^(?:\d+\.?\d*|\.\d+)/);if(m){i+=m[0].length;return Number(m[0])}throw Error("token")}let v=expr();if(i!==s.length||!Number.isFinite(v))throw Error("invalid");return v}
-function derivativeOf(input,x){const h=1e-5*Math.max(1,Math.abs(x));return (parseExpression(input,x+h)-parseExpression(input,x-h))/(2*h)}
-function equivalent(user,q){if(q.definite){try{return Math.abs(parseExpression(user,0)-parseExpression(q.a,0))<1e-3}catch{return false}}const expr=user.replace(/\+c/ig,"").replace(/c$/i,"");const pts=[0.37,0.71,1.13,1.61,2.17,2.83,-0.43,-1.27];try{let ok=0;for(const x of pts){let b;try{b=derivativeOf(q.a,x)}catch{continue}if(!Number.isFinite(b))continue;let a;try{a=derivativeOf(expr,x)}catch(e){if(e.message==="invalid")continue;throw e}if(!Number.isFinite(a))continue;if(Math.abs(a-b)>=0.018*Math.max(1,Math.abs(b)))return false;ok++}return ok>=4}catch{return false}}
-
-function wrongAnswer(timeout=false){
-  state.attempts++; state.totalWrong++; state.wrong[state.turn]++;
-  render(); sendState();
-  if (state.attempts<2){
-    $("feedback").textContent=timeout?"Уақыт бітті. Тағы бір рет көріңіз.":"Дұрыс емес. Ережені тексеріп, қайта көріңіз.";
-    if (timeout) startClock();
-    $("attempts").textContent="1 мүмкіндік қалды"; $("answer").value=""; $("answer").focus();
-  } else {
-    clearInterval(state.timer);
-    $("feedback").textContent=`Мүмкіндік бітті. Дұрыс жауап: ${state.currentQ.a}${state.currentQ.definite?"":" + C"}. ${state.currentQ.h}`;
-    $("attempts").textContent="Жүріс жасалмады"; $("submitAnswer").disabled=true;
-    state.log.push({ok:false,text:`✗ ${nameOf(state.turn)} шеше алмады: ${state.currentQ.q}`});
-    setTimeout(()=>{ closeChallenge(); cancelMove(); },3600);
-  }
-}
-function checkAnswer(){
-  const val=$("answer").value.trim(); if (!val || !state.pending) return;
-  $("submitAnswer").disabled=true;
-  if (equivalent(val,state.currentQ)){
-    clearInterval(state.timer);
+function choose(i){
+  if (state.answered || !state.pending) return;
+  state.answered=true; clearInterval(state.timer);
+  const btns=[...$("options").children];
+  btns.forEach((b,j)=>{ b.disabled=true; if(state.options[j].ok) b.classList.add("right"); });
+  const picked=state.options[i];
+  if (picked && picked.ok){
     state.totalCorrect++; state.correct[state.turn]++; state.scores[state.turn]+=state.pending.capture?3:1;
-    state.log.push({ok:true,text:`✓ ${nameOf(state.turn)} шешті: ${state.currentQ.q}`});
+    state.log.push({ok:true,text:`✓ ${nameOf(state.turn)} шешті:`,tex:state.currentQ.q});
     $("feedback").textContent="Дұрыс! Жүріс қабылданды."; $("feedback").className="feedback success";
     render();
-    setTimeout(()=>{ const m=state.pending; closeChallenge(); applyMove(m); },550);
-  } else { wrongAnswer(); $("submitAnswer").disabled=false; }
+    setTimeout(()=>{ const m=state.pending; closeChallenge(); applyMove(m); },700);
+    return;
+  }
+  if (i>=0) btns[i].classList.add("wrong");
+  state.totalWrong++; state.wrong[state.turn]++;
+  state.log.push({ok:false,text:`✗ ${nameOf(state.turn)} шеше алмады:`,tex:state.currentQ.q});
+  $("feedback").textContent = i<0 ? "Уақыт бітті. Жүріс жасалмады." : "Қате. Жүріс жасалмады.";
+  tex($("explain"),state.currentQ.h,true); $("explain").classList.remove("hidden");
+  render(); sendState();
+  setTimeout(()=>{ closeChallenge(); cancelMove(); },3600);
 }
 function closeChallenge(){
-  clearInterval(state.timer); $("challenge").classList.add("hidden"); $("submitAnswer").disabled=false;
+  clearInterval(state.timer); $("challenge").classList.add("hidden");
   if (isOnline()) net.send({t:"idle"});
 }
 function cancelMove(){
@@ -262,7 +280,7 @@ function cpuTurn(){
   if (!moves.length){ finish("blue"); return; }
   const m = moves.sort((a,b)=>(b.capture?10:0)+(Math.random()*2)-(a.capture?10:0)-(Math.random()*2))[0];
   state.currentQ=pickQuestion(); state.totalCorrect++; state.correct.red++; state.scores.red+=m.capture?3:1;
-  state.log.push({ok:true,text:`✓ Компьютер шешті: ${state.currentQ.q}`});
+  state.log.push({ok:true,text:"✓ Компьютер шешті:",tex:state.currentQ.q});
   applyMove(m);
 }
 function finish(winner){
@@ -457,7 +475,7 @@ function onData(msg,conn){
       showGame(); receiveState(msg.s||{});
       break;
     case "state": receiveState(msg.s||{}); break;
-    case "solving": state.oppSolving=String(msg.q||"").slice(0,60); render(); break;
+    case "solving": state.oppSolving=String(msg.q||"").slice(0,120); render(); break;
     case "idle": state.oppSolving=null; render(); break;
     case "rematch":
       if (net.role==="host") hostStart(false);
@@ -494,8 +512,11 @@ $("startBtn").onclick=newGame;
 $("newGameBtn").onclick=()=> isOnline()
   ? askConfirm("Ойыннан шығасыз ба?","Қарсыласыңызға шыққаныңыз туралы хабар барады.",leaveOnline)
   : askConfirm("Жаңа ойын бастайсыз ба?","Қазіргі ойын жоғалады.",newGame);
-$("submitAnswer").onclick=checkAnswer;
-$("answer").addEventListener("keydown",e=>{ if(e.key==="Enter") checkAnswer(); });
+document.addEventListener("keydown",e=>{
+  if ($("challenge").classList.contains("hidden") || !$("confirm").classList.contains("hidden")) return;
+  const i="1234".indexOf(e.key)>=0?"1234".indexOf(e.key):"abcd".indexOf(e.key.toLowerCase());
+  if (i>=0 && e.key.length===1) choose(i);
+});
 $("closeChallenge").onclick=()=>askConfirm("Жүрістен бас тартасыз ба?","Бұл жүріс жасалмайды.",()=>{ closeChallenge(); cancelMove(); });
 $("againBtn").onclick=()=>{
   if (!isOnline()){ newGame(); return; }

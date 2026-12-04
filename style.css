@@ -7,3 +7,16 @@
 .online{margin:4px 0 18px}.online-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.online-box{border:1px solid var(--line);background:#0c1627;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:6px}.online-box b{font-size:15px}.online-box p{margin:0 0 8px;flex:1}.join-row{display:flex;gap:8px}.join-row input,.answer-label input#nickname{padding:14px;background:#091323;border:1px solid #344c6c;border-radius:9px;color:#fff;font:16px 'JUZ40',Manrope,sans-serif;outline:none;min-width:0}.join-row input{flex:1;font:500 18px 'DM Mono',monospace;letter-spacing:4px;text-transform:uppercase;text-align:center}.join-row input:focus,#nickname:focus{border-color:#65aaff}.waiting{text-align:center;border:1px dashed #4b6c98;border-radius:16px;padding:22px;background:#0c1627}.waiting small{color:var(--muted);font-size:10px}.room-code{font:500 clamp(40px,9vw,60px) 'DM Mono',monospace;letter-spacing:12px;color:var(--gold);margin:6px 0 14px;padding-left:12px}.waiting-row{display:flex;gap:10px;justify-content:center}.lobby-msg{min-height:20px;font-size:13px;color:#a9c7ec;margin:12px 0 0;line-height:1.5}.lobby-msg.err{color:#ff8796}.net-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#2a2213;border:1px solid #7a6230;color:#f8dfa6;border-radius:12px;padding:12px 16px;margin:0 0 16px;font-size:13px}.net-banner .ghost{flex:none}
 @media(max-width:650px){.online-grid{grid-template-columns:1fr}}
 .syntax{margin:6px 0 0}.syntax code,.help-list code,.small code{font-family:"DM Mono",monospace;background:#0a1526;border:1px solid #2c4261;border-radius:5px;padding:1px 5px;color:#cfe3ff}
+.question{min-height:110px;display:grid;place-items:center;overflow-x:auto}.question .katex-display{margin:0}.question .katex{font-size:1.15em}
+.q-hint{margin:0 0 4px}.options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+.opt{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;background:#0a1526;border:1px solid #2c4261;border-radius:12px;color:#fff;cursor:pointer;text-align:left;transition:border-color .15s,background .15s,transform .15s;font:16px 'JUZ40',Manrope,sans-serif}
+.opt:hover:not(:disabled){border-color:#65aaff;background:#0f1f38;transform:translateY(-1px)}.opt:focus-visible{outline:2px solid #65aaff;outline-offset:2px}
+.opt-key{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#1a2c47;color:#9cc7ff;font-size:13px}
+.opt-val{flex:1;min-width:0;overflow-x:auto;font-size:18px;padding:4px 0}
+.opt.right{border-color:#5fd39a;background:#0f2a22}.opt.right .opt-key{background:#2d7a57;color:#fff}
+.opt.wrong{border-color:#ff7184;background:#2c1220}.opt.wrong .opt-key{background:#a63a4c;color:#fff}.opt:disabled{cursor:default}
+.explain{background:#0a1526;border:1px dashed #3a5476;border-radius:10px;padding:10px;overflow-x:auto;font-size:15px;color:#d6e6ff}.explain .katex-display{margin:0}
+.feedback{text-align:center;font-size:13px}
+.move-log .katex{font-size:1em}.status-math .katex{font-size:1.1em;color:#f4c56b}
+@media(max-width:650px){.options{grid-template-columns:1fr}.opt{min-height:56px}}
+.modal-card{max-height:calc(100dvh - 24px);overflow:auto}
