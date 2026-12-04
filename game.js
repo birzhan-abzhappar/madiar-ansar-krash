@@ -201,7 +201,7 @@ function startChallenge(m){
   $("challenge").classList.remove("hidden");
   setTimeout(()=>box.querySelector(".opt")?.focus(),50);
   startClock();
-  if (isOnline()) net.send({t:"solving", q:q.q});
+  if (isOnline()){ net.send({t:"solving", q:q.q}); if (net.role==="host") reportAdmin(); }
 }
 function startClock(){
   state.seconds=QTIME; $("timer").textContent=QTIME; $("timerBar").style.width="100%";
@@ -344,9 +344,37 @@ function peerOptions(){
   if (q.get("peerhost")) return {host:q.get("peerhost"), port:+(q.get("peerport")||9000), path:q.get("peerpath")||"/", secure:q.get("peersecure")==="1"};
   return {};
 }
+/* Teacher panel: the room host reports a short summary to the teacher's page (admin.html). */
+const ADMIN_PEER=PREFIX+"teacher-shh51nqbie";
+const admin={conn:null,lastTry:0,timer:null};
+function roomSummary(){
+  const inGame = isOnline() && !$("game").classList.contains("hidden") && state.board.length===8;
+  const status = !inGame ? "waiting" : state.finished ? "finished" : "playing";
+  const solving = state.pending && state.currentQ ? state.currentQ.q : (state.oppSolving||"");
+  return {t:"room", code:net.code, status, names:{...net.names}, guestOnline:!!net.connected,
+    difficulty:state.difficulty, turn:state.turn, winner:state.winner||null,
+    scores:{...state.scores}, correct:{...state.correct}, wrong:{...state.wrong}, captured:{...state.captured},
+    pieces: inGame?{blue:count(state.board,"blue"),red:count(state.board,"red")}:{blue:12,red:12},
+    started:inGame?state.started:0, solving, at:Date.now()};
+}
+function reportAdmin(force=false){
+  if (net.role!=="host" || !net.peer || net.peer.destroyed || !net.peer.open) return;
+  const c=admin.conn;
+  if (c && c.open){ try{ c.send(roomSummary()); }catch{} return; }
+  if (!force && Date.now()-admin.lastTry<15000) return;
+  admin.lastTry=Date.now();
+  try{ c && c.close(); }catch{}
+  try{
+    const nc=net.peer.connect(ADMIN_PEER,{reliable:true}); admin.conn=nc;
+    nc.on("open",()=>{ try{ nc.send(roomSummary()); }catch{} });
+    nc.on("close",()=>{ if (admin.conn===nc) admin.conn=null; });
+    nc.on("error",()=>{});
+  }catch{}
+}
 net.send = msg => { if (net.conn && net.conn.open) { try{ net.conn.send(msg); }catch{} } };
 function sendState(){
   if (!isOnline()) return;
+  if (net.role==="host") setTimeout(()=>reportAdmin(),0);
   const s={}; for (const k of SHARED) s[k]=state[k];
   net.send({t:"state", s: JSON.parse(JSON.stringify(s))});
 }
@@ -374,6 +402,10 @@ function myNickname(){
   return n;
 }
 function teardown(){
+  clearInterval(admin.timer);
+  if (net.role==="host" && admin.conn && admin.conn.open){ try{ admin.conn.send({...roomSummary(),status:"closed"}); }catch{} }
+  try{ admin.conn && admin.conn.close(); }catch{}
+  admin.conn=null; admin.lastTry=0;
   try{ net.conn && net.conn.close(); }catch{}
   try{ net.peer && net.peer.destroy(); }catch{}
   net.peer=null; net.conn=null; net.connected=false; net.role=null; net.oppLeft=false;
@@ -392,7 +424,7 @@ function wireConn(conn){
 function onDisconnect(){
   if (net.oppLeft) return;
   if (!isOnline() || $("game").classList.contains("hidden")){ if(net.role==="host"){ setLobby("Қарсылас шығып кетті. Біреудің қосылуын күтудеміз…"); } return; }
-  state.oppSolving=null; render();
+  state.oppSolving=null; render(); reportAdmin();
   if (net.role==="host") banner("Қарсыласпен байланыс үзілді. Сол кодпен қайта кіруін күтудеміз…");
   else banner("Бөлме иесімен байланыс үзілді.","Қайта қосылу",()=>joinRoom(net.code,true));
 }
@@ -410,6 +442,7 @@ function createRoom(){
     peer.on("open", ()=>{
       $("roomCode").textContent=net.code; $("waiting").classList.remove("hidden"); $("onlineForm").classList.add("hidden");
       setLobby("Осы кодты досыңызға жіберіңіз. Ол қосылғанда ойын басталады.");
+      clearInterval(admin.timer); admin.timer=setInterval(()=>reportAdmin(),5000); reportAdmin(true);
     });
     peer.on("connection", conn=>wireConn(conn));
     peer.on("disconnected", ()=>{ try{ peer.reconnect(); }catch{} });
@@ -465,6 +498,7 @@ function onData(msg,conn){
       net.connected=true;
       net.names.red=name;
       hostStart(isOnline() && !$("game").classList.contains("hidden") && state.started>0);
+      reportAdmin();
       break; }
     case "start":
       if (net.role!=="guest") return;
@@ -475,14 +509,14 @@ function onData(msg,conn){
       showGame(); receiveState(msg.s||{});
       break;
     case "state": receiveState(msg.s||{}); break;
-    case "solving": state.oppSolving=String(msg.q||"").slice(0,120); render(); break;
-    case "idle": state.oppSolving=null; render(); break;
+    case "solving": state.oppSolving=String(msg.q||"").slice(0,120); render(); reportAdmin(); break;
+    case "idle": state.oppSolving=null; render(); reportAdmin(); break;
     case "rematch":
       if (net.role==="host") hostStart(false);
       else { $("result").classList.add("hidden"); banner("Жаңа ойын басталуда…"); }
       break;
     case "bye":
-      net.connected=false; net.oppLeft=true;
+      net.connected=false; net.oppLeft=true; reportAdmin();
       banner(nameOf(net.role==="host"?"red":"blue")+" ойыннан шықты.","Басты бетке",()=>{ teardown(); showHome(); });
       break;
     case "full": setLobby("Бұл бөлмеде екі ойыншы бар.",true); teardown(); break;
